@@ -488,7 +488,7 @@
    * 끝내 안 보내지면 신청서 아래에 전화·메일 앱·내용 복사 방법을 보여 줍니다 (적은 내용은 지워지지 않음).
    */
   const INQUIRY_EMAIL = 'sro2255@naver.com';
-  const WEB3FORMS_KEY = '';
+  const WEB3FORMS_KEY = 'c22fe757-6e65-4498-b86d-02d9da836524';
 
   const clean = (v) => String(v || '-').replace(/[\u0000-\u001f]/g, ' ').trim() || '-';
   // [메일에 보일 한글 이름, FormSubmit용 영문 이름, 값]
