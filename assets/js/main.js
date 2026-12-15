@@ -353,6 +353,56 @@
     phone.value = out;
   });
 
+  /* 전송이 안 될 때 보여 줄 다른 방법 (전화 · 메일 앱 · 내용 복사) */
+  const fallback = document.createElement('div');
+  fallback.className = 'form-fallback';
+  fallback.hidden = true;
+  fallback.innerHTML = `
+    <p><b>적어 주신 내용은 그대로 남아 있습니다.</b> 아래 방법으로도 바로 접수하실 수 있습니다.</p>
+    <div class="fallback-actions">
+      <a class="btn btn-sm btn-ember" href="tel:0533842255"><svg class="ic"><use href="#i-phone"/></svg>전화 상담 ${TEL}</a>
+      <a class="btn btn-sm btn-ghost-dark" data-fb="mail" href="#">메일 앱으로 보내기</a>
+      <button class="btn btn-sm btn-ghost-dark" type="button" data-fb="copy">내용 복사하기</button>
+    </div>
+    <p class="fallback-note" hidden></p>
+    <p class="fallback-code"></p>`;
+  errorBox.after(fallback);
+  const fbNote = $('.fallback-note', fallback);
+  let lastText = '';
+
+  const summary = (d) => {
+    const partner = d.type === 'partner';
+    const rows = [['문의 유형', partner ? '대리점·협력 문의' : '시공 상담'], ['이름', d.name], ['연락처', d.phone]];
+    if (partner) rows.push(['상호명', d.company], ['희망 형태', d.partnerType]);
+    else rows.push(['건물 유형', d.building], ['난방 방식', d.method], ['시공 면적(평)', d.area]);
+    rows.push(['지역', d.region], ['문의 내용', d.message]);
+    return rows.map(([k, v]) => `${k}: ${String(v || '').trim() || '-'}`).join('\n');
+  };
+  const showFallback = (d, err) => {
+    lastText = summary(d);
+    const subject = `[홈페이지 ${d.type === 'partner' ? '대리점 문의' : '시공 상담'}] ${d.name} / ${d.region}`;
+    $('[data-fb="mail"]', fallback).href = `mailto:${INQUIRY_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lastText + '\n')}`;
+    $('.fallback-code', fallback).textContent = `오류 내용: ${err.reason || '알 수 없음'}`;
+    fbNote.hidden = true;
+    fallback.hidden = false;
+  };
+  $('[data-fb="copy"]', fallback).addEventListener('click', async () => {
+    let ok = false;
+    try { await navigator.clipboard.writeText(lastText); ok = true; } catch (_) {
+      const ta = document.createElement('textarea');
+      ta.value = lastText; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { ok = document.execCommand('copy'); } catch (__) { ok = false; }
+      ta.remove();
+    }
+    fbNote.textContent = ok
+      ? `복사했습니다. 메일(${INQUIRY_EMAIL})이나 메신저에 붙여 넣어 보내 주세요.`
+      : `복사가 되지 않았습니다. ${TEL}로 전화 주시면 바로 접수해 드립니다.`;
+    fbNote.hidden = false;
+  });
+
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (sending) return;
@@ -367,27 +417,42 @@
         : !phoneOk ? '연락처를 올바르게 입력해 주세요. (예: 010-1234-5678)'
         : '개인정보 수집 및 이용에 동의해 주세요.';
       errorBox.hidden = false;
+      fallback.hidden = true;
       const first = missing.find((el) => el.type !== 'checkbox') || (!phoneOk ? phone : null);
       if (first) first.focus();
       return;
     }
     errorBox.hidden = true;
+    fallback.hidden = true;
 
     const data = Object.fromEntries(new FormData(form).entries());
     sending = true;
     submitBtn.disabled = true;
     submitLabel.textContent = '보내는 중…';
     try {
-      if (!data._honey) await sendInquiry(data); // 스팸 봇이 숨은 칸을 채우면 보내지 않음
+      if (!data._honey) { // 스팸 봇이 숨은 칸을 채우면 보내지 않음
+        // 일시적인 문제(응답 없음·연결 끊김·서버 오류)는 자동으로 한 번 더 보냄 (방문자가 너무 오래 기다리지 않게 최대 약 35초)
+        const timeouts = [15000, 18000];
+        let lastErr = null;
+        for (let i = 0; i < timeouts.length; i++) {
+          if (i) { submitLabel.textContent = `다시 보내는 중… (${i + 1}/${timeouts.length})`; await wait(1500); }
+          try { await sendInquiry(data, timeouts[i]); lastErr = null; break; } catch (err) {
+            lastErr = err;
+            console.warn('[상담 신청] 전송 실패', i + 1, err.reason, err.message);
+            if (!err.retry) break;
+          }
+        }
+        if (lastErr) throw lastErr;
+      }
       form.hidden = true;
       $('.form-tabs').hidden = true;
       done.hidden = false;
       done.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
     } catch (err) {
-      errorBox.textContent = err && err.activation
-        ? `메일 수신 인증(최초 1회)이 아직 완료되지 않아 접수되지 않았습니다. 급하시면 ${TEL}로 전화 주세요.`
-        : `전송에 실패했습니다. 잠시 후 다시 시도하시거나 ${TEL}로 전화 주세요.`;
+      errorBox.textContent = '죄송합니다. 지금 온라인 접수가 원활하지 않아 전송되지 않았습니다.';
       errorBox.hidden = false;
+      showFallback(data, err || {});
+      errorBox.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
     } finally {
       sending = false;
       submitBtn.disabled = false;
@@ -409,10 +474,12 @@
    * - 맨 처음 한 번은 이 주소로 "Activate Form" 인증 메일이 오며, 링크를 눌러야 이후 신청이 전달됩니다.
    * - 인증 후 받는 무작위 별칭으로 바꾸면 페이지 소스에 메일 주소가 드러나지 않습니다.
    * - 메일 서비스가 일부 요청을 서버 오류로 거절해, 항목 이름은 영문·기호 없이 보냅니다.
+   * - 끝내 안 보내지면 신청서 아래에 전화·메일 앱·내용 복사 방법을 보여 줍니다 (적은 내용은 지워지지 않음).
    */
   const INQUIRY_EMAIL = 'sro2255@naver.com';
 
-  async function sendInquiry(d) {
+  // 실패하면 err.reason(화면에 보이는 오류 내용)과 err.retry(다시 보내 볼 만한지)를 담아 던짐
+  async function sendInquiry(d, timeoutMs = 20000) {
     const partner = d.type === 'partner';
     const clean = (v) => String(v || '-').replace(/[\u0000-\u001f]/g, ' ').trim() || '-';
     const fields = {
@@ -429,23 +496,29 @@
     fields.Message = clean(d.message);
     fields.Consent = 'Y';
 
+    const fail = (reason, retry, message) => Object.assign(new Error(message || reason), { reason, retry });
+    if (navigator.onLine === false) throw fail('인터넷 연결 끊김', true);
+
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 60000); // 메일 서비스 응답이 느릴 때가 있어 넉넉히 기다림
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    let res;
     try {
-      const res = await fetch(`https://formsubmit.co/ajax/${INQUIRY_EMAIL}`, {
+      res = await fetch(`https://formsubmit.co/ajax/${INQUIRY_EMAIL}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify(fields),
         signal: ctrl.signal,
       });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || String(json.success) !== 'true') {
-        const err = new Error(json.message || '전송 실패');
-        err.activation = /activat/i.test(json.message || '');
-        throw err;
-      }
+    } catch (err) {
+      throw err && err.name === 'AbortError' ? fail('메일 서비스 응답 없음', true) : fail('메일 서비스 연결 실패', true);
     } finally {
       clearTimeout(timer);
     }
+    const json = await res.json().catch(() => ({}));
+    if (res.ok && String(json.success) === 'true') return;
+    const msg = String(json.message || '');
+    if (/activat/i.test(msg)) throw fail('메일 받기 인증 전 (sro2255@naver.com 의 Activate Form 확인 필요)', false, msg);
+    if (res.status >= 500 || res.status === 429 || !res.ok) throw fail(`메일 서비스 오류 ${res.status}`, res.status >= 500 || res.status === 429, msg);
+    throw fail(`메일 서비스 거절 (${msg.slice(0, 60) || '이유 없음'})`, false, msg);
   }
 })();
