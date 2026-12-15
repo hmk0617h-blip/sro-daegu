@@ -1,30 +1,29 @@
-/* 에스로 차콜온돌 — interactions */
+/* 에스로난방 대구·경북 — 공통 동작 (모든 페이지에서 사용, 없는 요소는 건너뜀) */
 (() => {
   'use strict';
 
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const TEL = '053-384-2255';
 
-  /* ---------- Header: scrolled state, hide on scroll down ---------- */
+  /* ---------- 머리글: 스크롤하면 흰 배경, 내려갈 때 숨김 ---------- */
   const header = $('.site-header');
-  const hero = $('.hero');
+  const top = $('.hero') || $('.page-hero');
   const mobileBar = $('.mobile-bar');
   let lastY = window.scrollY;
-
   const onScroll = () => {
     const y = window.scrollY;
-    const heroH = hero ? hero.offsetHeight - 80 : 200;
+    const topH = top ? top.offsetHeight - 80 : 200;
     header.classList.toggle('is-scrolled', y > 24);
-    const goingDown = y > lastY && y > heroH;
-    header.classList.toggle('is-hidden', goingDown && !document.body.classList.contains('menu-open'));
-    if (mobileBar) mobileBar.classList.toggle('is-visible', y > heroH * 0.6);
+    header.classList.toggle('is-hidden', y > lastY && y > topH && !document.body.classList.contains('menu-open'));
+    if (mobileBar) mobileBar.classList.toggle('is-visible', y > topH * 0.5);
     lastY = y;
   };
   window.addEventListener('scroll', onScroll, { passive: true });
   onScroll();
 
-  /* ---------- Mobile menu ---------- */
+  /* ---------- 모바일 메뉴 ---------- */
   const menuBtn = $('.menu-btn');
   const mobileMenu = $('#mobileMenu');
   const setMenu = (open) => {
@@ -37,177 +36,299 @@
   $$('a', mobileMenu).forEach((a) => a.addEventListener('click', () => setMenu(false)));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !mobileMenu.hidden) setMenu(false); });
 
-  /* ---------- Reveal on scroll ---------- */
+  /* ---------- 스크롤 등장 효과 ---------- */
   const reveals = $$('.reveal');
   if ('IntersectionObserver' in window && !reduceMotion) {
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((en) => {
-        if (en.isIntersecting) { en.target.classList.add('is-in'); io.unobserve(en.target); }
-      });
-    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    const io = new IntersectionObserver((entries) => entries.forEach((en) => {
+      if (en.isIntersecting) { en.target.classList.add('is-in'); io.unobserve(en.target); }
+    }), { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
     reveals.forEach((el) => io.observe(el));
   } else {
     reveals.forEach((el) => el.classList.add('is-in'));
   }
 
-  /* ---------- Active nav link ---------- */
-  const navLinks = $$('.gnb a');
-  const sections = navLinks.map((a) => $(a.getAttribute('href'))).filter(Boolean);
-  if ('IntersectionObserver' in window) {
-    const navIO = new IntersectionObserver((entries) => {
-      entries.forEach((en) => {
-        if (en.isIntersecting) {
-          navLinks.forEach((a) => a.classList.toggle('is-current', a.getAttribute('href') === '#' + en.target.id));
-        }
-      });
-    }, { rootMargin: '-45% 0px -50% 0px' });
-    sections.forEach((s) => navIO.observe(s));
+  /* ---------- 하위 메뉴: 보고 있는 구역 표시 ---------- */
+  const subLinks = $$('.subnav a');
+  const subTargets = subLinks.map((a) => document.getElementById(a.hash.slice(1))).filter(Boolean);
+  if (subTargets.length && 'IntersectionObserver' in window) {
+    const subIO = new IntersectionObserver((entries) => entries.forEach((en) => {
+      if (en.isIntersecting) subLinks.forEach((a) => a.classList.toggle('is-current', a.hash === '#' + en.target.id));
+    }), { rootMargin: '-40% 0px -55% 0px' });
+    subTargets.forEach((s) => subIO.observe(s));
   }
 
-  /* ---------- Structure layers ---------- */
+  /* ---------- 바닥 구조 입체도 ---------- */
   const iso = $('#iso');
-  const layerBtns = $$('.layer-btn');
-  const layers = $$('.layer', iso);
-  let pinned = null;
+  if (iso) {
+    const layerBtns = $$('.layer-btn');
+    const layers = $$('.layer', iso);
+    let pinned = null;
+    const showDesc = (idx) => layerBtns.forEach((b) => {
+      const on = b.dataset.layer === idx;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    const highlight = (idx) => {
+      layers.forEach((l) => l.classList.toggle('is-active', l.dataset.layer === idx));
+      iso.classList.toggle('has-active', idx !== null);
+    };
+    const preview = (idx) => { showDesc(idx); highlight(idx); };
+    const restore = () => { if (pinned !== null) preview(pinned); else highlight(null); };
+    const toggle = (idx) => { pinned = pinned === idx ? null : idx; showDesc(idx); highlight(pinned); };
+    layerBtns.forEach((b) => {
+      b.setAttribute('role', 'tab');
+      b.addEventListener('mouseenter', () => preview(b.dataset.layer));
+      b.addEventListener('focus', () => preview(b.dataset.layer));
+      b.addEventListener('click', () => toggle(b.dataset.layer));
+    });
+    const list = $('.layer-list');
+    if (list) list.addEventListener('mouseleave', restore);
+    layers.forEach((l) => {
+      l.addEventListener('mouseenter', () => preview(l.dataset.layer));
+      l.addEventListener('mouseleave', restore);
+      l.addEventListener('click', () => toggle(l.dataset.layer));
+    });
+    if ('IntersectionObserver' in window) {
+      const isoIO = new IntersectionObserver((entries) => entries.forEach((en) => {
+        if (en.isIntersecting) { setTimeout(() => iso.classList.add('is-exploded'), reduceMotion ? 0 : 250); isoIO.disconnect(); }
+      }), { threshold: 0.35 });
+      isoIO.observe(iso);
+    } else { iso.classList.add('is-exploded'); }
+    showDesc('5');
+  }
 
-  // 설명 펼침 (목록)
-  const showDesc = (idx) => layerBtns.forEach((b) => {
-    const on = b.dataset.layer === idx;
-    b.classList.toggle('is-active', on);
-    b.setAttribute('aria-selected', String(on));
-  });
-  // 구조도 강조 (null이면 전체 표시)
-  const highlight = (idx) => {
-    layers.forEach((l) => l.classList.toggle('is-active', l.dataset.layer === idx));
-    iso.classList.toggle('has-active', idx !== null);
-  };
-  const preview = (idx) => { showDesc(idx); highlight(idx); };
-  const restore = () => { if (pinned !== null) preview(pinned); else highlight(null); };
-  const toggle = (idx) => { pinned = pinned === idx ? null : idx; showDesc(idx); highlight(pinned); };
-
-  layerBtns.forEach((b) => {
-    b.setAttribute('role', 'tab');
-    b.addEventListener('mouseenter', () => preview(b.dataset.layer));
-    b.addEventListener('focus', () => preview(b.dataset.layer));
-    b.addEventListener('click', () => toggle(b.dataset.layer));
-  });
-  $('.layer-list').addEventListener('mouseleave', restore);
-  layers.forEach((l) => {
-    l.addEventListener('mouseenter', () => preview(l.dataset.layer));
-    l.addEventListener('mouseleave', restore);
-    l.addEventListener('click', () => toggle(l.dataset.layer));
-  });
-  if ('IntersectionObserver' in window) {
-    const isoIO = new IntersectionObserver((entries) => {
-      entries.forEach((en) => {
-        if (en.isIntersecting) {
-          setTimeout(() => iso.classList.add('is-exploded'), reduceMotion ? 0 : 250);
-          isoIO.disconnect();
-        }
-      });
-    }, { threshold: 0.35 });
-    isoIO.observe(iso);
-  } else { iso.classList.add('is-exploded'); }
-  // 첫 번째 층(마감재) 설명을 기본으로 노출
-  showDesc('5');
-
-  /* ---------- Product tabs ---------- */
+  /* ---------- 제품 탭 (주소 끝 #p-elec 처럼 들어오면 해당 탭 열기) ---------- */
   const tabs = $$('.tabs .tab');
-  const selectTab = (tab, focus = false) => {
-    tabs.forEach((t) => {
-      const on = t === tab;
-      t.classList.toggle('is-active', on);
-      t.setAttribute('aria-selected', String(on));
-      t.tabIndex = on ? 0 : -1;
-      const panel = $('#' + t.getAttribute('aria-controls'));
-      panel.hidden = !on;
-      panel.classList.toggle('is-active', on);
+  if (tabs.length) {
+    const selectTab = (tab, focus = false) => {
+      tabs.forEach((t) => {
+        const on = t === tab;
+        t.classList.toggle('is-active', on);
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+        const panel = document.getElementById(t.getAttribute('aria-controls'));
+        panel.hidden = !on;
+        panel.classList.toggle('is-active', on);
+      });
+      if (focus) tab.focus();
+    };
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => selectTab(t));
+      t.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight') selectTab(tabs[(i + 1) % tabs.length], true);
+        if (e.key === 'ArrowLeft') selectTab(tabs[(i - 1 + tabs.length) % tabs.length], true);
+      });
     });
-    if (focus) tab.focus();
-  };
-  tabs.forEach((t, i) => {
-    t.addEventListener('click', () => selectTab(t));
-    t.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowRight') selectTab(tabs[(i + 1) % tabs.length], true);
-      if (e.key === 'ArrowLeft') selectTab(tabs[(i - 1 + tabs.length) % tabs.length], true);
-    });
-  });
+    const openFromHash = () => {
+      const t = tabs.find((x) => '#' + x.getAttribute('aria-controls') === location.hash);
+      if (!t) return;
+      selectTab(t);
+      const box = $('#lineup');
+      if (box) setTimeout(() => box.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' }), 60);
+    };
+    openFromHash();
+    window.addEventListener('hashchange', openFromHash);
+  }
 
-  /* ---------- Steps carousel ---------- */
+  /* ---------- 시공 단계 가로 넘기기 ---------- */
   const track = $('#stepsTrack');
-  const navBtns = $$('[data-scroll]');
-  const stepW = () => { const s = $('.step', track); return s ? s.getBoundingClientRect().width + 20 : 360; };
-  navBtns.forEach((b) => b.addEventListener('click', () => track.scrollBy({ left: Number(b.dataset.scroll) * stepW(), behavior: reduceMotion ? 'auto' : 'smooth' })));
-  const updateNav = () => {
-    const max = track.scrollWidth - track.clientWidth - 4;
-    navBtns[0].disabled = track.scrollLeft <= 4;
-    navBtns[1].disabled = track.scrollLeft >= max;
-  };
-  track.addEventListener('scroll', updateNav, { passive: true });
-  window.addEventListener('resize', updateNav);
-  updateNav();
-  track.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowRight') { e.preventDefault(); track.scrollBy({ left: stepW(), behavior: 'smooth' }); }
-    if (e.key === 'ArrowLeft') { e.preventDefault(); track.scrollBy({ left: -stepW(), behavior: 'smooth' }); }
-  });
-
-  /* ---------- Case filter ---------- */
-  const filterBtns = $$('.filter .chip-btn');
-  const cases = $$('.case');
-  filterBtns.forEach((b) => b.addEventListener('click', () => {
-    const f = b.dataset.filter;
-    filterBtns.forEach((x) => { x.classList.toggle('is-active', x === b); x.setAttribute('aria-pressed', String(x === b)); });
-    cases.forEach((c) => {
-      const show = f === 'all' || c.dataset.cat === f;
-      c.classList.toggle('is-hidden', !show);
-      c.classList.toggle('case-tall', show && f === 'all' && c === cases[0]);
+  if (track) {
+    const navBtns = $$('[data-scroll]');
+    const stepW = () => { const s = $('.step', track); return s ? s.getBoundingClientRect().width + 20 : 360; };
+    navBtns.forEach((b) => b.addEventListener('click', () => track.scrollBy({ left: Number(b.dataset.scroll) * stepW(), behavior: reduceMotion ? 'auto' : 'smooth' })));
+    const updateNav = () => {
+      if (navBtns.length < 2) return;
+      const max = track.scrollWidth - track.clientWidth - 4;
+      navBtns[0].disabled = track.scrollLeft <= 4;
+      navBtns[1].disabled = track.scrollLeft >= max;
+    };
+    track.addEventListener('scroll', updateNav, { passive: true });
+    window.addEventListener('resize', updateNav);
+    updateNav();
+    track.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') { e.preventDefault(); track.scrollBy({ left: stepW(), behavior: 'smooth' }); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); track.scrollBy({ left: -stepW(), behavior: 'smooth' }); }
     });
-  }));
+  }
 
-  /* ---------- Video modal ---------- */
+  /* ---------- 시공사례 분류 ---------- */
+  const filterBtns = $$('.filter .chip-btn');
+  if (filterBtns.length) {
+    const items = $$('.gcard, .case');
+    filterBtns.forEach((b) => b.addEventListener('click', () => {
+      const f = b.dataset.filter;
+      filterBtns.forEach((x) => { x.classList.toggle('is-active', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+      items.forEach((c) => {
+        const show = f === 'all' || c.dataset.cat === f || (f === 'video' && c.dataset.hasvideo === '1');
+        c.classList.toggle('is-hidden', !show);
+      });
+    }));
+  }
+
+  /* ---------- 영상 창 ---------- */
   const modal = $('#videoModal');
-  const modalVideo = $('.modal-video', modal);
+  const modalVideo = modal && $('.modal-video', modal);
   let lastFocus = null;
   const openVideo = (id, title) => {
     lastFocus = document.activeElement;
-    modalVideo.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0&playsinline=1" title="${title || '영상'}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen"></iframe>`;
+    const frame = document.createElement('iframe');
+    frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0&playsinline=1`;
+    frame.title = title || '영상';
+    frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+    modalVideo.replaceChildren(frame);
     modal.hidden = false;
     document.body.style.overflow = 'hidden';
     $('.modal-close', modal).focus();
   };
   const closeVideo = () => {
     modal.hidden = true;
-    modalVideo.innerHTML = '';
+    modalVideo.replaceChildren();
     document.body.style.overflow = '';
     if (lastFocus) lastFocus.focus();
   };
-  $$('[data-video]').forEach((el) => el.addEventListener('click', (e) => {
-    e.preventDefault();
-    openVideo(el.dataset.video, el.dataset.title);
-  }));
-  $$('[data-close]', modal).forEach((el) => el.addEventListener('click', closeVideo));
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) closeVideo(); });
+  if (modal) {
+    $$('[data-video]').forEach((el) => el.addEventListener('click', (e) => { e.preventDefault(); openVideo(el.dataset.video, el.dataset.title); }));
+    $$('[data-close]', modal).forEach((el) => el.addEventListener('click', closeVideo));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) closeVideo(); });
+  }
 
-  /* ---------- FAQ: one open at a time ---------- */
+  /* ---------- 사진 크게 보기 ---------- */
+  const lb = $('#lightbox');
+  if (lb) {
+    const lbImg = $('img', lb);
+    const lbCap = $('figcaption', lb);
+    let group = [];
+    let idx = 0;
+    let lbFocus = null;
+    const show = (i) => {
+      idx = (i + group.length) % group.length;
+      const a = group[idx];
+      lbImg.src = a.getAttribute('href');
+      lbImg.alt = (a.querySelector('img') || {}).alt || '';
+      lbCap.textContent = a.dataset.caption || '';
+      $$('.lb-nav', lb).forEach((b) => { b.hidden = group.length < 2; });
+    };
+    const close = () => { lb.hidden = true; lbImg.removeAttribute('src'); document.body.style.overflow = ''; if (lbFocus) lbFocus.focus(); };
+    $$('[data-lightbox]').forEach((a) => a.addEventListener('click', (e) => {
+      e.preventDefault();
+      lbFocus = a;
+      group = $$(`[data-lightbox="${a.dataset.lightbox}"]`).filter((x) => !x.classList.contains('is-hidden'));
+      show(group.indexOf(a));
+      lb.hidden = false;
+      document.body.style.overflow = 'hidden';
+      $('.modal-close', lb).focus();
+    }));
+    $$('[data-lb-close]', lb).forEach((b) => b.addEventListener('click', close));
+    $$('[data-lb-step]', lb).forEach((b) => b.addEventListener('click', () => show(idx + Number(b.dataset.lbStep))));
+    document.addEventListener('keydown', (e) => {
+      if (lb.hidden) return;
+      if (e.key === 'Escape') close();
+      if (e.key === 'ArrowRight') show(idx + 1);
+      if (e.key === 'ArrowLeft') show(idx - 1);
+    });
+  }
+
+  /* ---------- 자주 묻는 질문: 하나씩만 열기 ---------- */
   const faqs = $$('.faq-list details');
-  faqs.forEach((d) => d.addEventListener('toggle', () => {
-    if (d.open) faqs.forEach((o) => { if (o !== d) o.open = false; });
-  }));
+  faqs.forEach((d) => d.addEventListener('toggle', () => { if (d.open) faqs.forEach((o) => { if (o !== d) o.open = false; }); }));
 
-  /* ---------- Inquiry form ---------- */
+  /* ---------- 가격 계산기 (assets/js/prices.js 의 SRO_PRICES 로 그림) ---------- */
+  const priceApp = $('#priceApp');
+  const P = window.SRO_PRICES;
+  if (priceApp && P && Array.isArray(P.products) && P.products.length) renderCalc(priceApp, P);
+
+  function won(n) { return Math.round(n).toLocaleString('ko-KR') + '원'; }
+
+  function renderCalc(root, data) {
+    const ship = data.shipping || {};
+    root.innerHTML = `
+      <div class="calc">
+        <form class="calc-form" onsubmit="return false">
+          <div class="calc-step"><span>1. 제품</span><div class="calc-opts" data-k="product"></div></div>
+          <div class="calc-step" data-wrap="option"><span>2. 옵션</span><div class="calc-opts" data-k="option"></div></div>
+          <div class="calc-step"><span>3. 수량</span>
+            <div class="qty"><button type="button" data-q="-1" aria-label="수량 줄이기">−</button><input type="number" min="1" value="1" inputmode="numeric" aria-label="수량"><button type="button" data-q="1" aria-label="수량 늘리기">+</button></div>
+          </div>
+          <div class="calc-step"><span>4. 배송지</span><div class="calc-opts" data-k="area"></div></div>
+        </form>
+        <div class="calc-sum" aria-live="polite">
+          <h3>예상 금액</h3>
+          <dl class="calc-lines"></dl>
+          <div class="calc-total"><span>합계</span><b></b></div>
+          <p class="calc-note"></p>
+          <div class="calc-actions">
+            ${data.storeUrl ? `<a class="btn btn-ember btn-block" href="${data.storeUrl}" target="_blank" rel="noopener">스마트스토어에서 주문</a>` : ''}
+            <a class="btn btn-glass btn-block" href="tel:0533842255">전화 주문 · 상담 ${TEL}</a>
+          </div>
+        </div>
+      </div>`;
+    const state = { p: 0, o: 0, area: 'normal' };
+    const qty = $('.qty input', root);
+    const areas = [['normal', '일반 지역', 0], ['jeju', '제주', ship.jeju || 0], ['remote', '도서·산간', ship.remote || 0]].filter((a, i) => i === 0 || a[2]);
+
+    const radios = (key, list, cur) => list.map((it, i) => `
+      <label class="calc-opt"><input type="radio" name="${key}" value="${i}" ${i === cur ? 'checked' : ''}>
+        <span>${it.label}${it.sub ? `<small>${it.sub}</small>` : ''}</span></label>`).join('');
+
+    const draw = () => {
+      const prod = data.products[state.p];
+      $('[data-k="product"]', root).innerHTML = radios('product', data.products.map((x) => ({ label: x.name, sub: won(x.price) + (x.unit ? ' / ' + x.unit : '') })), state.p);
+      const opts = prod.options || [];
+      $('[data-wrap="option"]', root).hidden = !opts.length;
+      $('[data-k="option"]', root).innerHTML = radios('option', opts.map((o) => ({ label: o.label, sub: o.add ? (o.add > 0 ? '+' : '') + won(o.add) : '추가금 없음' })), state.o);
+      $('[data-k="area"]', root).innerHTML = radios('area', areas.map((a) => ({ label: a[1], sub: a[2] ? '+' + won(a[2]) : '' })), areas.findIndex((a) => a[0] === state.area));
+      calc();
+    };
+    const calc = () => {
+      const prod = data.products[state.p];
+      const opt = (prod.options || [])[state.o];
+      const q = Math.max(1, parseInt(qty.value, 10) || 1);
+      const unit = prod.price + (opt ? opt.add || 0 : 0);
+      const goods = unit * q;
+      let fee = ship.base || 0;
+      if (ship.freeOver && goods >= ship.freeOver) fee = 0;
+      if (ship.perQty) fee = (ship.base || 0) * Math.ceil(q / ship.perQty);
+      const extra = (areas.find((a) => a[0] === state.area) || [0, 0, 0])[2];
+      const lines = [
+        ['상품 금액', `${won(unit)} × ${q}`],
+        ['배송비', fee ? won(fee) : '무료'],
+      ];
+      if (extra) lines.push(['추가 배송비', won(extra)]);
+      $('.calc-lines', root).innerHTML = lines.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+      $('.calc-total b', root).textContent = won(goods + fee + extra);
+      const notes = [];
+      if (ship.freeOver) notes.push(`${won(ship.freeOver)} 이상 구매 시 기본 배송비 무료`);
+      if (ship.note) notes.push(ship.note);
+      notes.push('실제 결제 금액은 스마트스토어 기준이며, 시공비는 포함되지 않습니다.');
+      $('.calc-note', root).textContent = notes.join(' · ');
+    };
+    root.addEventListener('change', (e) => {
+      const t = e.target;
+      if (t.name === 'product') { state.p = Number(t.value); state.o = 0; draw(); }
+      else if (t.name === 'option') { state.o = Number(t.value); calc(); }
+      else if (t.name === 'area') { state.area = areas[Number(t.value)][0]; calc(); }
+    });
+    qty.addEventListener('input', calc);
+    $$('[data-q]', root).forEach((b) => b.addEventListener('click', () => { qty.value = Math.max(1, (parseInt(qty.value, 10) || 1) + Number(b.dataset.q)); calc(); }));
+    draw();
+  }
+
+  /* ---------- 상담 신청서 ---------- */
   const form = $('#inquiryForm');
+  if (!form) return;
+
   const formTabs = $$('.form-tab');
   const typeInput = $('input[name="type"]', form);
   const errorBox = $('.form-error', form);
   const done = $('.form-done');
+  const submitBtn = $('button[type="submit"]', form);
+  const submitLabel = $('.btn-label', submitBtn);
+  const phone = $('input[name="phone"]', form);
+  let sending = false;
 
   const setFormType = (type) => {
     typeInput.value = type;
-    formTabs.forEach((t) => {
-      const on = t.dataset.type === type;
-      t.classList.toggle('is-active', on);
-      t.setAttribute('aria-selected', String(on));
-    });
+    formTabs.forEach((t) => { const on = t.dataset.type === type; t.classList.toggle('is-active', on); t.setAttribute('aria-selected', String(on)); });
     $$('.only-partner', form).forEach((el) => { el.hidden = type !== 'partner'; });
     $$('.only-customer', form).forEach((el) => { el.hidden = type !== 'customer'; });
     $('input[name="company"]', form).required = type === 'partner';
@@ -216,12 +337,9 @@
       : '현장 상황이나 궁금한 점을 자유롭게 적어 주세요.';
   };
   formTabs.forEach((t) => t.addEventListener('click', () => setFormType(t.dataset.type)));
-  // 다른 섹션의 버튼에서 폼 유형을 바로 선택
   $$('[data-form]').forEach((el) => el.addEventListener('click', () => setFormType(el.dataset.form)));
-  setFormType('customer');
+  setFormType(new URLSearchParams(location.search).get('type') === 'partner' ? 'partner' : 'customer');
 
-  // 전화번호 자동 하이픈
-  const phone = $('input[name="phone"]', form);
   phone.addEventListener('input', () => {
     const d = phone.value.replace(/\D/g, '').slice(0, 11);
     let out = d;
@@ -235,10 +353,6 @@
     phone.value = out;
   });
 
-  const submitBtn = $('button[type="submit"]', form);
-  const submitLabel = $('.btn-label', submitBtn);
-  let sending = false;
-
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (sending) return;
@@ -246,15 +360,12 @@
     const required = $$('[required]', form).filter((el) => !el.closest('[hidden]'));
     const missing = required.filter((el) => (el.type === 'checkbox' ? !el.checked : !el.value.trim()));
     const phoneOk = /^0\d{1,2}-?\d{3,4}-?\d{4}$/.test(phone.value.trim());
-
     if (missing.length || !phoneOk) {
       missing.forEach((el) => { if (el.type !== 'checkbox') el.classList.add('is-invalid'); });
       if (!phoneOk && !missing.includes(phone)) phone.classList.add('is-invalid');
-      const agreeMissing = missing.some((el) => el.name === 'agree');
-      errorBox.textContent = missing.some((el) => el.type !== 'checkbox')
-        ? '필수 항목(*)을 입력해 주세요.'
+      errorBox.textContent = missing.some((el) => el.type !== 'checkbox') ? '필수 항목(*)을 입력해 주세요.'
         : !phoneOk ? '연락처를 올바르게 입력해 주세요. (예: 010-1234-5678)'
-        : agreeMissing ? '개인정보 수집 및 이용에 동의해 주세요.' : '입력 내용을 확인해 주세요.';
+        : '개인정보 수집 및 이용에 동의해 주세요.';
       errorBox.hidden = false;
       const first = missing.find((el) => el.type !== 'checkbox') || (!phoneOk ? phone : null);
       if (first) first.focus();
@@ -267,16 +378,15 @@
     submitBtn.disabled = true;
     submitLabel.textContent = '보내는 중…';
     try {
-      // 스팸 봇이 숨은 칸을 채운 경우: 보내지 않고 접수된 것처럼 처리
-      if (!data._honey) await sendInquiry(data);
+      if (!data._honey) await sendInquiry(data); // 스팸 봇이 숨은 칸을 채우면 보내지 않음
       form.hidden = true;
       $('.form-tabs').hidden = true;
       done.hidden = false;
       done.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
     } catch (err) {
       errorBox.textContent = err && err.activation
-        ? '메일 수신 설정(최초 1회 인증)이 아직 끝나지 않았습니다. 053-384-2255로 전화 주시면 바로 상담해 드립니다.'
-        : '전송에 실패했습니다. 잠시 후 다시 시도하시거나 053-384-2255로 전화 주세요.';
+        ? `메일 수신 인증(최초 1회)이 아직 완료되지 않아 접수되지 않았습니다. 급하시면 ${TEL}로 전화 주세요.`
+        : `전송에 실패했습니다. 잠시 후 다시 시도하시거나 ${TEL}로 전화 주세요.`;
       errorBox.hidden = false;
     } finally {
       sending = false;
@@ -297,35 +407,35 @@
    * 상담 신청 → 이메일 발송 (FormSubmit, https://formsubmit.co)
    * - 신청이 들어오면 INQUIRY_EMAIL 주소로 메일이 갑니다.
    * - 맨 처음 한 번은 이 주소로 "Activate Form" 인증 메일이 오며, 링크를 눌러야 이후 신청이 전달됩니다.
-   * - 인증 후 받는 무작위 별칭(예: 'a1b2c3d4e5...')으로 바꾸면 페이지 소스에 메일 주소가 드러나지 않습니다.
+   * - 인증 후 받는 무작위 별칭으로 바꾸면 페이지 소스에 메일 주소가 드러나지 않습니다.
+   * - 메일 서비스가 일부 요청을 서버 오류로 거절해, 항목 이름은 영문·기호 없이 보냅니다.
    */
   const INQUIRY_EMAIL = 'sro2255@naver.com';
 
-  async function sendInquiry(data) {
-    const partner = data.type === 'partner';
-    const payload = {
-      _subject: `[홈페이지 ${partner ? '대리점·협력 문의' : '시공 상담'}] ${data.name} / ${data.region}`,
+  async function sendInquiry(d) {
+    const partner = d.type === 'partner';
+    const clean = (v) => String(v || '-').replace(/[\u0000-\u001f]/g, ' ').trim() || '-';
+    const fields = {
+      _subject: `홈페이지 ${partner ? '대리점 문의' : '시공 상담'} - ${clean(d.name)} (${clean(d.region)})`,
       _template: 'table',
       _captcha: 'false',
-      문의유형: partner ? '대리점 · 협력 문의' : '시공 상담',
-      이름: data.name,
-      연락처: data.phone,
-      ...(partner
-        ? { 상호명: data.company, 희망형태: data.partnerType }
-        : { 건물유형: data.building, 난방방식: data.method, '시공면적(평)': data.area || '-' }),
-      지역: data.region,
-      문의내용: data.message || '-',
-      개인정보동의: '동의함',
-      접수시각: new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }),
+      Type: partner ? 'Dealer inquiry (대리점 문의)' : 'Installation (시공 상담)',
+      Name: clean(d.name),
+      Phone: clean(d.phone),
+      Region: clean(d.region),
     };
+    if (partner) Object.assign(fields, { Company: clean(d.company), Partner_Type: clean(d.partnerType) });
+    else Object.assign(fields, { Building: clean(d.building), Heating: clean(d.method), Area_Pyeong: clean(d.area) });
+    fields.Message = clean(d.message);
+    fields.Consent = 'Y';
 
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 15000);
+    const timer = setTimeout(() => ctrl.abort(), 60000); // 메일 서비스 응답이 느릴 때가 있어 넉넉히 기다림
     try {
       const res = await fetch(`https://formsubmit.co/ajax/${INQUIRY_EMAIL}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(fields),
         signal: ctrl.signal,
       });
       const json = await res.json().catch(() => ({}));
