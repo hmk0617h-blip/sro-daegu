@@ -162,11 +162,12 @@ em { font-style: normal; }
 .site-header.is-hidden { transform: translateY(-100%); }
 .header-inner { height: 100%; display: flex; align-items: center; gap: 32px; }
 
-.brand { display: inline-flex; align-items: center; gap: 10px; }
-.brand-mark { width: 32px; height: 32px; color: var(--ember); display: block; }
-.brand-mark svg { width: 100%; height: 100%; display: block; }
-.brand-name { font-size: 21px; font-weight: 800; letter-spacing: -.04em; display: inline-flex; align-items: baseline; gap: 8px; }
-.brand-sub { font-size: 13px; font-weight: 600; letter-spacing: -.01em; opacity: .62; padding-left: 8px; border-left: 1px solid currentColor; line-height: 1; }
+.brand { display: inline-flex; align-items: center; gap: 12px; flex: none; }
+.brand-logo { display: block; height: 46px; width: auto; }
+.brand .logo-light { display: none; }
+.site-header.is-scrolled .logo-light, .menu-open .site-header .logo-light { display: block; }
+.site-header.is-scrolled .logo-dark, .menu-open .site-header .logo-dark { display: none; }
+.brand-sub { font-size: 13px; font-weight: 650; letter-spacing: -.01em; opacity: .7; padding-left: 12px; border-left: 1px solid currentColor; line-height: 1; white-space: nowrap; }
 
 .gnb { display: flex; gap: 2px; margin: 0 auto; height: 100%; }
 .gnb-item { position: relative; display: flex; align-items: center; }
@@ -740,6 +741,7 @@ a:hover .play { transform: translate(-50%, -50%) scale(1.08); background: #fff; 
 .site-footer { background: #0b0b0c; color: rgba(255, 255, 255, .6); padding: 72px 0 40px; font-size: 14.5px; }
 .footer-top { display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; padding-bottom: 40px; border-bottom: 1px solid rgba(255, 255, 255, .08); }
 .brand-footer { color: #fff; }
+.brand-footer .brand-logo { height: 52px; }
 .footer-nav { display: flex; flex-wrap: wrap; gap: 4px 24px; }
 .footer-nav a { color: rgba(255, 255, 255, .78); font-weight: 560; transition: color .2s; }
 .footer-nav a:hover { color: #fff; }
@@ -1053,7 +1055,9 @@ a:hover .play { transform: translate(-50%, -50%) scale(1.08); background: #fff; 
   .benefit-grid, .ptype-grid { grid-template-columns: 1fr; }
   .case-grid { grid-template-columns: 1fr; grid-auto-rows: 260px; }
   .case-tall { grid-row: span 1; }
-  .brand-sub { display: none; }
+  .brand-logo { height: 38px; }
+  .brand { gap: 10px; }
+  .brand-sub { font-size: 12px; padding-left: 10px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

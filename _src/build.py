@@ -29,7 +29,6 @@ NAV = [
     ("support", "고객지원", "Support", [("inquiry", "상담 신청"), ("partners", "대리점 모집"), ("faq", "자주 묻는 질문")]),
 ]
 
-BRAND_SVG = '<svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M8 20c2-2.4 4-2.4 6 0s4 2.4 6 0 4-2.4 4-2.4M8 14c2-2.4 4-2.4 6 0s4 2.4 6 0 4-2.4 4-2.4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>'
 
 ICONS = (ROOT / "_src" / "icons.svg").read_text(encoding="utf-8")
 
@@ -109,6 +108,9 @@ TEMPLATE = """<!DOCTYPE html>
   <link rel="preconnect" href="https://cdn.imweb.me">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="icon" href="assets/img/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
 </head>
 <body class="page-%%SLUG%%">
 %%ICONS%%
@@ -117,8 +119,9 @@ TEMPLATE = """<!DOCTYPE html>
 <header class="site-header" id="top">
   <div class="container header-inner">
     <a class="brand" href="index.html" aria-label="에스로난방 대구·경북 홈">
-      <span class="brand-mark" aria-hidden="true">%%BRAND%%</span>
-      <span class="brand-name">에스로난방<span class="brand-sub">대구·경북</span></span>
+      <img class="brand-logo logo-dark" src="assets/img/logo-white.png" width="348" height="160" alt="SRO 에스로">
+      <img class="brand-logo logo-light" src="assets/img/logo.png" width="348" height="160" alt="">
+      <span class="brand-sub">대구·경북</span>
     </a>
     <nav class="gnb" aria-label="주요 메뉴">
       %%GNB%%
@@ -150,8 +153,8 @@ TEMPLATE = """<!DOCTYPE html>
   <div class="container">
     <div class="footer-top">
       <a class="brand brand-footer" href="index.html" aria-label="홈으로">
-        <span class="brand-mark" aria-hidden="true">%%BRAND%%</span>
-        <span class="brand-name">에스로난방<span class="brand-sub">대구·경북</span></span>
+        <img class="brand-logo" src="assets/img/logo-white.png" width="348" height="160" alt="SRO 에스로" loading="lazy">
+        <span class="brand-sub">대구·경북</span>
       </a>
       <nav class="footer-nav" aria-label="푸터 메뉴">%%FNAV%%</nav>
     </div>
@@ -210,7 +213,6 @@ def build():
             "%%DESC%%": meta.get("desc", ""),
             "%%SLUG%%": slug,
             "%%ICONS%%": ICONS.strip(),
-            "%%BRAND%%": BRAND_SVG,
             "%%GNB%%": gnb(slug),
             "%%MNAV%%": mobile_nav(slug),
             "%%FNAV%%": footer_nav(),
