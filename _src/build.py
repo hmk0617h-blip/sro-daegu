@@ -9,6 +9,7 @@ _src/pages/*.html 의 본문에 공통 머리글(메뉴)·바닥글을 붙여
 
 메뉴·연락처처럼 모든 페이지에 들어가는 내용은 이 파일에서 한 번만 고치면 됩니다.
 """
+import hashlib
 import pathlib
 import re
 
@@ -107,7 +108,7 @@ TEMPLATE = """<!DOCTYPE html>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://cdn.imweb.me">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/style.css?v=%%V:assets/css/style.css%%">
   <link rel="icon" href="assets/img/favicon.ico" sizes="any">
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
   <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
@@ -119,8 +120,8 @@ TEMPLATE = """<!DOCTYPE html>
 <header class="site-header" id="top">
   <div class="container header-inner">
     <a class="brand" href="index.html" aria-label="에스로난방 대구·경북 홈">
-      <img class="brand-logo logo-dark" src="assets/img/logo-white.png" width="348" height="160" alt="SRO 에스로">
-      <img class="brand-logo logo-light" src="assets/img/logo.png" width="348" height="160" alt="">
+      <img class="brand-logo logo-dark" src="assets/img/logo-white.png?v=%%V:assets/img/logo-white.png%%" width="348" height="160" alt="SRO 에스로">
+      <img class="brand-logo logo-light" src="assets/img/logo.png?v=%%V:assets/img/logo.png%%" width="348" height="160" alt="">
       <span class="brand-sub">대구·경북</span>
     </a>
     <nav class="gnb" aria-label="주요 메뉴">
@@ -153,7 +154,7 @@ TEMPLATE = """<!DOCTYPE html>
   <div class="container">
     <div class="footer-top">
       <a class="brand brand-footer" href="index.html" aria-label="홈으로">
-        <img class="brand-logo" src="assets/img/logo-white.png" width="348" height="160" alt="SRO 에스로" loading="lazy">
+        <img class="brand-logo" src="assets/img/logo-white.png?v=%%V:assets/img/logo-white.png%%" width="348" height="160" alt="SRO 에스로" loading="lazy">
         <span class="brand-sub">대구·경북</span>
       </a>
       <nav class="footer-nav" aria-label="푸터 메뉴">%%FNAV%%</nav>
@@ -196,8 +197,8 @@ TEMPLATE = """<!DOCTYPE html>
   <button type="button" class="lb-nav lb-next" data-lb-step="1" aria-label="다음 이미지"><svg class="ic"><use href="#i-arrow"/></svg></button>
 </div>
 
-<script src="assets/js/prices.js" defer></script>
-<script src="assets/js/main.js" defer></script>
+<script src="assets/js/prices.js?v=%%V:assets/js/prices.js%%" defer></script>
+<script src="assets/js/main.js?v=%%V:assets/js/main.js%%" defer></script>
 </body>
 </html>
 """
@@ -222,6 +223,8 @@ def build():
             "%%TEL%%": TEL,
         }.items():
             html = html.replace(key, val)
+        # 파일 내용이 바뀌면 주소 끝 ?v= 값이 바뀌어, 방문자 브라우저가 예전 파일을 쓰지 않음
+        html = re.sub(r"%%V:([^%]+)%%", lambda m: hashlib.md5((ROOT / m.group(1)).read_bytes()).hexdigest()[:8], html)
         (ROOT / f"{slug}.html").write_text(html, encoding="utf-8", newline="\n")
         print("built", f"{slug}.html")
 
