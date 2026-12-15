@@ -25,6 +25,7 @@
   --radius-sm: 12px;
 
   --container: 1240px;
+  --zoom: 1; /* 큰 모니터에서 화면 전체를 키우는 배율 (아래 '큰 모니터' 참고) */
   --gutter: clamp(20px, 4vw, 40px);
   --header-h: 72px;
 
@@ -213,7 +214,7 @@ em { font-style: normal; }
    ========================================================= */
 .hero {
   position: relative;
-  min-height: 100vh; min-height: 100svh;
+  min-height: calc(100vh / var(--zoom)); min-height: calc(100svh / var(--zoom));
   display: flex; flex-direction: column; justify-content: flex-end;
   color: #fff;
   overflow: hidden;
@@ -481,8 +482,8 @@ em { font-style: normal; }
   display: grid; grid-auto-flow: column; grid-auto-columns: minmax(300px, 360px);
   gap: 20px;
   overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth;
-  padding: 4px max(var(--gutter), calc((100vw - var(--container)) / 2)) 24px;
-  scroll-padding-left: max(var(--gutter), calc((100vw - var(--container)) / 2));
+  padding: 4px max(var(--gutter), calc((100vw / var(--zoom) - var(--container)) / 2)) 24px;
+  scroll-padding-left: max(var(--gutter), calc((100vw / var(--zoom) - var(--container)) / 2));
   scrollbar-width: none;
   outline: none;
 }
@@ -927,7 +928,7 @@ a:hover .play { transform: translate(-50%, -50%) scale(1.08); background: #fff; 
 .lightbox { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; padding: 64px 72px; }
 .lightbox[hidden] { display: none; }
 .lightbox-box { position: relative; max-width: min(1200px, 100%); max-height: 100%; display: flex; flex-direction: column; align-items: center; animation: pop .4s var(--ease); }
-.lightbox-box img { max-width: 100%; max-height: calc(100vh - 160px); object-fit: contain; border-radius: 12px; background: #fff; }
+.lightbox-box img { max-width: 100%; max-height: calc(100vh / var(--zoom) - 160px); object-fit: contain; border-radius: 12px; background: #fff; }
 .lightbox-box figcaption { margin-top: 14px; color: rgba(255, 255, 255, .85); font-size: 15px; text-align: center; }
 .lightbox .modal-close { position: fixed; right: 20px; top: 20px; z-index: 2; }
 .lb-nav { position: fixed; top: 50%; z-index: 2; width: 48px; height: 48px; margin-top: -24px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: rgba(255, 255, 255, .14); }
@@ -1066,6 +1067,15 @@ a:hover .play { transform: translate(-50%, -50%) scale(1.08); background: #fff; 
   .brand { gap: 10px; }
   .brand-sub { font-size: 12px; padding-left: 10px; }
 }
+
+/* =========================================================
+   큰 모니터: 내용 폭을 넓히고, 아주 넓은 화면(1440P·4K)에서는 화면 전체를 비율대로 키움
+   (화면 높이·폭 단위(vh, vw)를 쓰는 곳은 --zoom 으로 나눠서 맞춤)
+   ========================================================= */
+@media (min-width: 1600px) { :root { --container: 1400px; } }
+@media (min-width: 1880px) { :root { --container: 1520px; --gutter: 48px; } }
+@media (min-width: 2200px) { :root { --container: 1680px; --zoom: 1.25; } html { zoom: var(--zoom); } }
+@media (min-width: 3200px) { :root { --zoom: 1.6; } }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

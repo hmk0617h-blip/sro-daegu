@@ -14,7 +14,7 @@
   let lastY = window.scrollY;
   const onScroll = () => {
     const y = window.scrollY;
-    const topH = top ? top.offsetHeight - 80 : 200;
+    const topH = top ? top.getBoundingClientRect().height - 80 : 200; // 큰 모니터 배율이 있어도 스크롤 값과 같은 단위
     header.classList.toggle('is-scrolled', y > 24);
     header.classList.toggle('is-hidden', y > lastY && y > topH && !document.body.classList.contains('menu-open'));
     if (mobileBar) mobileBar.classList.toggle('is-visible', y > topH * 0.5);
@@ -134,7 +134,7 @@
   const track = $('#stepsTrack');
   if (track) {
     const navBtns = $$('[data-scroll]');
-    const stepW = () => { const s = $('.step', track); return s ? s.getBoundingClientRect().width + 20 : 360; };
+    const stepW = () => { const s = $('.step', track); return s ? s.offsetWidth + 20 : 360; };
     navBtns.forEach((b) => b.addEventListener('click', () => track.scrollBy({ left: Number(b.dataset.scroll) * stepW(), behavior: reduceMotion ? 'auto' : 'smooth' })));
     const updateNav = () => {
       if (navBtns.length < 2) return;
@@ -431,18 +431,29 @@
     submitLabel.textContent = '보내는 중…';
     try {
       if (!data._honey) { // 스팸 봇이 숨은 칸을 채우면 보내지 않음
-        // 일시적인 문제(응답 없음·연결 끊김·서버 오류)는 자동으로 한 번 더 보냄 (방문자가 너무 오래 기다리지 않게 최대 약 35초)
-        const timeouts = [15000, 18000];
-        let lastErr = null;
-        for (let i = 0; i < timeouts.length; i++) {
-          if (i) { submitLabel.textContent = `다시 보내는 중… (${i + 1}/${timeouts.length})`; await wait(1500); }
-          try { await sendInquiry(data, timeouts[i]); lastErr = null; break; } catch (err) {
-            lastErr = err;
+        // 순서대로 시도하고 하나라도 성공하면 접수 완료 (방문자가 너무 오래 기다리지 않게 최대 약 35초)
+        // - Web3Forms 키가 있으면: Web3Forms → 안 되면 FormSubmit
+        // - 키가 없으면: FormSubmit → 일시적인 문제면 한 번 더
+        const steps = WEB3FORMS_KEY ? [[sendWeb3, 15000], [sendFormSubmit, 15000]] : [[sendFormSubmit, 15000], [sendFormSubmit, 18000]];
+        const errors = [];
+        let ok = false;
+        for (let i = 0; i < steps.length && !ok; i++) {
+          const [send, ms] = steps[i];
+          if (i) {
+            const prev = errors[errors.length - 1];
+            if (!prev.retry && steps[i - 1][0] === send) break; // 같은 곳에 다시 보내도 소용없는 오류
+            submitLabel.textContent = `다시 보내는 중… (${i + 1}/${steps.length})`;
+            await wait(800);
+          }
+          try { await send(data, ms); ok = true; } catch (err) {
+            errors.push(err);
             console.warn('[상담 신청] 전송 실패', i + 1, err.reason, err.message);
-            if (!err.retry) break;
           }
         }
-        if (lastErr) throw lastErr;
+        if (!ok) {
+          const seen = [...new Set(errors.map((x) => x.reason))];
+          throw Object.assign(new Error('전송 실패'), { reason: seen.join(' / ') });
+        }
       }
       form.hidden = true;
       $('.form-tabs').hidden = true;
@@ -469,56 +480,71 @@
   });
 
   /*
-   * 상담 신청 → 이메일 발송 (FormSubmit, https://formsubmit.co)
-   * - 신청이 들어오면 INQUIRY_EMAIL 주소로 메일이 갑니다.
-   * - 맨 처음 한 번은 이 주소로 "Activate Form" 인증 메일이 오며, 링크를 눌러야 이후 신청이 전달됩니다.
-   * - 인증 후 받는 무작위 별칭으로 바꾸면 페이지 소스에 메일 주소가 드러나지 않습니다.
-   * - 메일 서비스가 일부 요청을 서버 오류로 거절해, 항목 이름은 영문·기호 없이 보냅니다.
-   * - 끝내 안 보내지면 신청서 아래에 전화·메일 앱·내용 복사 방법을 보여 줍니다 (적은 내용은 지워지지 않음).
+   * 상담 신청 → 이메일 발송
+   * 1) Web3Forms (https://web3forms.com) — WEB3FORMS_KEY 에 sro2255@naver.com 으로 받은 키를 넣으면 사용.
+   *    이 키는 원래 웹페이지에 넣어 쓰도록 만든 공개용 키라 페이지 소스에 보여도 괜찮습니다.
+   * 2) FormSubmit (https://formsubmit.co) — 1)이 안 될 때 예비로 사용. 처음 한 번은 sro2255@naver.com 으로 온
+   *    "Activate Form" 메일의 버튼을 눌러야 전달됩니다. 한글 항목 이름은 서버 오류가 나서 영문으로 보냅니다.
+   * 끝내 안 보내지면 신청서 아래에 전화·메일 앱·내용 복사 방법을 보여 줍니다 (적은 내용은 지워지지 않음).
    */
   const INQUIRY_EMAIL = 'sro2255@naver.com';
+  const WEB3FORMS_KEY = '';
+
+  const clean = (v) => String(v || '-').replace(/[\u0000-\u001f]/g, ' ').trim() || '-';
+  // [메일에 보일 한글 이름, FormSubmit용 영문 이름, 값]
+  const inquiryRows = (d) => {
+    const partner = d.type === 'partner';
+    const rows = [
+      ['문의 유형', 'Type', partner ? '대리점·협력 문의' : '시공 상담'],
+      ['이름', 'Name', clean(d.name)],
+      ['연락처', 'Phone', clean(d.phone)],
+      ['지역', 'Region', clean(d.region)],
+    ];
+    if (partner) rows.push(['상호명', 'Company', clean(d.company)], ['희망 형태', 'Partner_Type', clean(d.partnerType)]);
+    else rows.push(['건물 유형', 'Building', clean(d.building)], ['난방 방식', 'Heating', clean(d.method)], ['시공 면적(평)', 'Area_Pyeong', clean(d.area)]);
+    rows.push(['문의 내용', 'Message', clean(d.message)], ['개인정보 동의', 'Consent', '동의함']);
+    return rows;
+  };
+  const inquirySubject = (d) => `[홈페이지 ${d.type === 'partner' ? '대리점 문의' : '시공 상담'}] ${clean(d.name)} / ${clean(d.region)}`;
 
   // 실패하면 err.reason(화면에 보이는 오류 내용)과 err.retry(다시 보내 볼 만한지)를 담아 던짐
-  async function sendInquiry(d, timeoutMs = 20000) {
-    const partner = d.type === 'partner';
-    const clean = (v) => String(v || '-').replace(/[\u0000-\u001f]/g, ' ').trim() || '-';
-    const fields = {
-      _subject: `홈페이지 ${partner ? '대리점 문의' : '시공 상담'} - ${clean(d.name)} (${clean(d.region)})`,
-      _template: 'table',
-      _captcha: 'false',
-      Type: partner ? 'Dealer inquiry (대리점 문의)' : 'Installation (시공 상담)',
-      Name: clean(d.name),
-      Phone: clean(d.phone),
-      Region: clean(d.region),
-    };
-    if (partner) Object.assign(fields, { Company: clean(d.company), Partner_Type: clean(d.partnerType) });
-    else Object.assign(fields, { Building: clean(d.building), Heating: clean(d.method), Area_Pyeong: clean(d.area) });
-    fields.Message = clean(d.message);
-    fields.Consent = 'Y';
+  const fail = (reason, retry, message) => Object.assign(new Error(message || reason), { reason, retry });
 
-    const fail = (reason, retry, message) => Object.assign(new Error(message || reason), { reason, retry });
+  async function postJSON(name, url, body, timeoutMs) {
     if (navigator.onLine === false) throw fail('인터넷 연결 끊김', true);
-
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     let res;
     try {
-      res = await fetch(`https://formsubmit.co/ajax/${INQUIRY_EMAIL}`, {
+      res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify(fields),
+        body: JSON.stringify(body),
         signal: ctrl.signal,
       });
     } catch (err) {
-      throw err && err.name === 'AbortError' ? fail('메일 서비스 응답 없음', true) : fail('메일 서비스 연결 실패', true);
+      throw err && err.name === 'AbortError' ? fail(`${name} 응답 없음`, true) : fail(`${name} 연결 실패`, true);
     } finally {
       clearTimeout(timer);
     }
     const json = await res.json().catch(() => ({}));
+    return { res, json, msg: String(json.message || '') };
+  }
+
+  async function sendWeb3(d, timeoutMs) {
+    const body = { access_key: WEB3FORMS_KEY, subject: inquirySubject(d), from_name: '에스로난방 홈페이지', botcheck: '' };
+    inquiryRows(d).forEach(([ko, , v]) => { body[ko] = v; });
+    const { res, json, msg } = await postJSON('Web3Forms', 'https://api.web3forms.com/submit', body, timeoutMs);
+    if (res.ok && (json.success === true || String(json.success) === 'true')) return;
+    throw fail(`Web3Forms 오류 ${res.status}${msg ? ` (${msg.slice(0, 50)})` : ''}`, res.status >= 500 || res.status === 429, msg);
+  }
+
+  async function sendFormSubmit(d, timeoutMs) {
+    const body = { _subject: inquirySubject(d), _template: 'table', _captcha: 'false' };
+    inquiryRows(d).forEach(([, en, v]) => { body[en] = v === '동의함' ? 'Y' : v; });
+    const { res, json, msg } = await postJSON('FormSubmit', `https://formsubmit.co/ajax/${INQUIRY_EMAIL}`, body, timeoutMs);
     if (res.ok && String(json.success) === 'true') return;
-    const msg = String(json.message || '');
-    if (/activat/i.test(msg)) throw fail('메일 받기 인증 전 (sro2255@naver.com 의 Activate Form 확인 필요)', false, msg);
-    if (res.status >= 500 || res.status === 429 || !res.ok) throw fail(`메일 서비스 오류 ${res.status}`, res.status >= 500 || res.status === 429, msg);
-    throw fail(`메일 서비스 거절 (${msg.slice(0, 60) || '이유 없음'})`, false, msg);
+    if (/activat/i.test(msg)) throw fail('FormSubmit 메일 받기 인증 전 (sro2255@naver.com 의 Activate Form 확인 필요)', false, msg);
+    throw fail(`FormSubmit 오류 ${res.status}${msg ? ` (${msg.slice(0, 50)})` : ''}`, res.status >= 500 || res.status === 429, msg);
   }
 })();
