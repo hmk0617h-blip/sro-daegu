@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /proposal.html
+Sitemap: https://srotk.com/sitemap.xml

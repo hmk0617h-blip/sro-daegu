@@ -98,6 +98,7 @@ TEMPLATE = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="naver-site-verification" content="9723ea87e3d0c8bbb43f0f83afa617d9f8abfe28" />
   <title>%%TITLE%%</title>
   <meta name="description" content="%%DESC%%">
   <meta name="theme-color" content="#111112">
