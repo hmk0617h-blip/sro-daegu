@@ -202,18 +202,29 @@
     let lbFocus = null;
     const show = (i) => {
       idx = (i + group.length) % group.length;
-      const a = group[idx];
-      lbImg.src = a.getAttribute('href');
-      lbImg.alt = (a.querySelector('img') || {}).alt || '';
-      lbCap.textContent = a.dataset.caption || '';
+      const it = group[idx];
+      lbImg.src = it.src;
+      lbImg.alt = it.alt;
+      lbCap.textContent = it.cap;
       $$('.lb-nav', lb).forEach((b) => { b.hidden = group.length < 2; });
     };
     const close = () => { lb.hidden = true; lbImg.removeAttribute('src'); document.body.style.overflow = ''; if (lbFocus) lbFocus.focus(); };
     $$('[data-lightbox]').forEach((a) => a.addEventListener('click', (e) => {
       e.preventDefault();
       lbFocus = a;
-      group = $$(`[data-lightbox="${a.dataset.lightbox}"]`).filter((x) => !x.classList.contains('is-hidden'));
-      show(group.indexOf(a));
+      const alt = (a.querySelector('img') || {}).alt || '';
+      const cap = a.dataset.caption || '';
+      let start = 0;
+      if (a.dataset.photos) {
+        /* 한 사례의 여러 장 사진을 넘겨 보기 */
+        const list = a.dataset.photos.split(',');
+        group = list.map((src, n) => ({ src, alt, cap: `${cap}  (${n + 1}/${list.length})` }));
+      } else {
+        const els = $$(`[data-lightbox="${a.dataset.lightbox}"]`).filter((x) => !x.classList.contains('is-hidden') && !x.dataset.photos);
+        group = els.map((x) => ({ src: x.getAttribute('href'), alt: (x.querySelector('img') || {}).alt || '', cap: x.dataset.caption || '' }));
+        start = els.indexOf(a);
+      }
+      show(start);
       lb.hidden = false;
       document.body.style.overflow = 'hidden';
       $('.modal-close', lb).focus();
