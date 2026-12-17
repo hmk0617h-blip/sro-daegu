@@ -228,6 +228,21 @@
     });
   }
 
+  /* ---------- 시공 지역 → 해당 사례(사진·영상) 바로 열기 ---------- */
+  const goCase = () => {
+    const m = /^#(c-[\w-]+)$/.exec(location.hash);
+    const card = m && document.getElementById(m[1]);
+    if (!card || !card.classList.contains('gcard')) return;
+    const all = $('.filter .chip-btn[data-filter="all"]');
+    if (card.classList.contains('is-hidden') && all) all.click();
+    card.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+    card.classList.add('is-flash');
+    setTimeout(() => card.classList.remove('is-flash'), 2200);
+    setTimeout(() => card.click(), reduceMotion ? 0 : 700);
+  };
+  window.addEventListener('hashchange', goCase);
+  if (document.readyState === 'complete') goCase(); else window.addEventListener('load', goCase);
+
   /* ---------- 자주 묻는 질문: 하나씩만 열기 ---------- */
   const faqs = $$('.faq-list details');
   faqs.forEach((d) => d.addEventListener('toggle', () => { if (d.open) faqs.forEach((o) => { if (o !== d) o.open = false; }); }));
