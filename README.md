@@ -1,6 +1,6 @@
 # 에스로난방 대구·경북 홈페이지
 
-에스로 대구·경북 총판(에스로난방) 소개·상담 사이트입니다.
+에스로 대구·경북(에스로난방) 소개·상담 사이트입니다.
 
 페이지: 홈(`index.html`), 회사소개(`about.html`), 제품소개(`products.html`), 시공방법(`install.html`),
 시공사례(`cases.html`), 홍보자료(`pr.html`), 고객지원(`support.html`)

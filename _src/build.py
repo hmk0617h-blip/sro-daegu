@@ -161,7 +161,7 @@ TEMPLATE = """<!DOCTYPE html>
     </div>
     <div class="footer-biz footer-biz-single">
       <div>
-        <b>에스로난방 (에스로 대구·경북 총판)</b>
+        <b>에스로난방 (에스로 대구·경북)</b>
         <p>대표 노경화 · 사업자등록번호 643-23-00785</p>
         <p>경상북도 경산시 하양읍 환상길 108 · <span class="nowrap">전화 <a href="%%TEL_HREF%%">%%TEL%%</a></span></p>
       </div>
